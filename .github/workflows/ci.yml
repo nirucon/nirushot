@@ -8,6 +8,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
@@ -19,12 +20,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.85
+      - uses: Swatinem/rust-cache@v2
       - run: cargo build --locked
   xvfb:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - run: sudo apt-get update && sudo apt-get install -y xvfb xdotool fonts-dejavu-core slop xclip tesseract-ocr tesseract-ocr-eng tesseract-ocr-swe
       # OCR fixtures: rendered English and Swedish text read back by tesseract.
       - run: cargo test --release --locked --bin nirushot ocr -- --ignored --nocapture
