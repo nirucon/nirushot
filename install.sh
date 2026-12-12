@@ -2,7 +2,7 @@
 set -eu
 # VERSION is the release this installer downloads; tests/installer_version.rs
 # keeps it equal to Cargo.toml (override with NIRUSHOT_VERSION).
-VERSION="0.7.0"
+VERSION="0.8.0"
 REPO="${NIRUSHOT_REPO:-nirucon/nirushot}"
 PREFIX="${NIRUSHOT_PREFIX:-$HOME/.local}"
 BIN="$PREFIX/bin"

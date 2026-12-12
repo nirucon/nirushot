@@ -43,8 +43,9 @@ you are done.
   notification shows the first line and offers Copy again and Undo. The review
   window has the same thing as `o` (Copy text).
 - Plays the NIRUX `screenshot` sound through NIRUNOTIFY when it runs.
-- Follows the active NIRUX theme and configured monospace font; keys follow
-  the active keyboard layout (Shift, AltGr, Caps Lock, Num Lock).
+- Follows the active NIRUX theme and configured monospace font (Nirufont Mono
+  by default, with its tool icons in the toolbar); keys follow the active
+  keyboard layout (Shift, AltGr, Caps Lock, Num Lock).
 
 ## Requirements
 
@@ -229,8 +230,12 @@ directory for tesseract and removed straight after.
 
 ## Configuration
 
-NIRUSHOT follows the active NIRUX theme and monospace font. The only file of
-its own is the optional `~/.config/nirushot/config.toml`, for OCR:
+NIRUSHOT follows the active NIRUX theme and monospace font: NIRUWM's
+`font_path` when it is set, else Nirufont Mono, else the system monospace
+(`fc-match monospace`) and DejaVu Sans Mono as before. With Nirufont the review
+toolbar shows an icon before each tool, Undo and Copy text (the active tool's
+icon is Solid); with any other font the buttons show their labels alone. The
+only file of its own is the optional `~/.config/nirushot/config.toml`, for OCR:
 
 ```toml
 [ocr]

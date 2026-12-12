@@ -10,7 +10,7 @@ use std::{
     sync::Arc,
 };
 
-use ab_glyph::FontArc;
+use ab_glyph::{Font, FontArc};
 use image::{Rgba, RgbaImage};
 use x11rb::{
     connection::Connection,
@@ -63,6 +63,62 @@ const TOOLS: [(u8, &str); 6] = [
 
 const OCR_LABEL: &str = "Copy text";
 
+/// Space between an icon and its label.
+const ICON_GAP: f32 = 5.0;
+
+/// The Nirufont icon of a toolbar button (Solid for the active tool), when
+/// the font has it: Nirufont Mono carries the icons. Any other font gives
+/// `None` and the button shows its label alone, as before Nirufont.
+fn item_icon(font: &FontArc, item: Item, active: bool) -> Option<char> {
+    use nirufont_icons as nf;
+    let icon = match item {
+        Item::Tool(b'c') => nf::CROP,
+        Item::Tool(b'r') => nf::DRAW_RECT,
+        Item::Tool(b'a') => nf::DRAW_ARROW,
+        Item::Tool(b'm') => nf::MASK,
+        Item::Tool(b't') => nf::DRAW_TEXT,
+        Item::Tool(b'h') => nf::HIGHLIGHTER,
+        Item::Undo => nf::UNDO,
+        Item::Ocr => nf::OCR,
+        _ => return None,
+    };
+    let icon = if active { nf::solid(icon) } else { icon };
+    (font.glyph_id(icon).0 != 0).then_some(icon)
+}
+
+/// The width an item's icon and its gap take before the label (0 without).
+fn icon_width(font: &FontArc, item: Item) -> f32 {
+    item_icon(font, item, false)
+        .map(|c| text_width(font, 12.0, c.encode_utf8(&mut [0; 4])) + ICON_GAP)
+        .unwrap_or(0.0)
+}
+
+/// Draw an item's icon (if any) at `x`; returns where its label starts.
+fn draw_icon(
+    canvas: &mut RgbaImage,
+    font: &FontArc,
+    item: Item,
+    active: bool,
+    x: f32,
+    colour: Rgba<u8>,
+) -> f32 {
+    match item_icon(font, item, active) {
+        Some(c) => {
+            draw_text(
+                canvas,
+                font,
+                12.0,
+                x,
+                20.0,
+                c.encode_utf8(&mut [0; 4]),
+                colour,
+            );
+            x + icon_width(font, item)
+        }
+        None => x,
+    }
+}
+
 const SIZE_LABELS: [&str; 3] = ["S", "M", "L"];
 const CELL: f32 = 22.0;
 const SWATCH: f32 = 18.0;
@@ -72,7 +128,7 @@ fn toolbar_items(font: &FontArc) -> Vec<(f32, f32, Item)> {
     let mut items = Vec::new();
     let mut pos = 118.0;
     for (key, label) in TOOLS {
-        let width = 28.0 + text_width(font, 12.0, label);
+        let width = 28.0 + icon_width(font, Item::Tool(key)) + text_width(font, 12.0, label);
         items.push((pos, width, Item::Tool(key)));
         pos += width + 8.0;
     }
@@ -87,10 +143,10 @@ fn toolbar_items(font: &FontArc) -> Vec<(f32, f32, Item)> {
         pos += SWATCH + 2.0;
     }
     pos += 12.0;
-    let width = 28.0 + text_width(font, 12.0, "Undo");
+    let width = 28.0 + icon_width(font, Item::Undo) + text_width(font, 12.0, "Undo");
     items.push((pos, width, Item::Undo));
     pos += width + 8.0;
-    let width = 28.0 + text_width(font, 12.0, OCR_LABEL);
+    let width = 28.0 + icon_width(font, Item::Ocr) + text_width(font, 12.0, OCR_LABEL);
     items.push((pos, width, Item::Ocr));
     items
 }
@@ -155,7 +211,8 @@ fn draw_toolbar(canvas: &mut RgbaImage, theme: &Theme, font: Option<&FontArc>, s
                 } else {
                     theme.muted
                 };
-                draw_text(canvas, font, 12.0, pos + 9.0, 20.0, label, rgb(colour));
+                let lx = draw_icon(canvas, font, item, active, pos + 9.0, rgb(colour));
+                draw_text(canvas, font, 12.0, lx, 20.0, label, rgb(colour));
             }
             Item::Size(i) => {
                 let active = s.size == i;
@@ -191,19 +248,14 @@ fn draw_toolbar(canvas: &mut RgbaImage, theme: &Theme, font: Option<&FontArc>, s
                 } else {
                     theme.muted
                 };
-                draw_text(canvas, font, 12.0, pos + 9.0, 20.0, "Undo", rgb(colour));
+                let lx = draw_icon(canvas, font, item, false, pos + 9.0, rgb(colour));
+                draw_text(canvas, font, 12.0, lx, 20.0, "Undo", rgb(colour));
             }
             Item::Ocr => {
                 outline(canvas, x, w, rgb(theme.border));
-                draw_text(
-                    canvas,
-                    font,
-                    12.0,
-                    pos + 9.0,
-                    20.0,
-                    OCR_LABEL,
-                    rgb(theme.foreground),
-                );
+                let colour = rgb(theme.foreground);
+                let lx = draw_icon(canvas, font, item, false, pos + 9.0, colour);
+                draw_text(canvas, font, 12.0, lx, 20.0, OCR_LABEL, colour);
             }
         }
         end = pos + width;
@@ -1130,5 +1182,62 @@ impl Ui<'_> {
             _ => {}
         }
         Ok(Flow::Continue)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn font_file(paths: &[&str]) -> Option<FontArc> {
+        paths
+            .iter()
+            .find_map(|p| std::fs::read(p).ok())
+            .and_then(|data| FontArc::try_from_vec(data).ok())
+    }
+
+    #[test]
+    fn without_nirufont_the_toolbar_shows_labels_alone() {
+        let Some(font) = font_file(&[
+            "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+            "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
+            "/usr/share/fonts/dejavu/DejaVuSansMono.ttf",
+        ]) else {
+            eprintln!("DejaVu Sans Mono is not installed: skipped");
+            return;
+        };
+        for (key, _) in TOOLS {
+            assert_eq!(item_icon(&font, Item::Tool(key), false), None);
+            assert_eq!(icon_width(&font, Item::Tool(key)), 0.0);
+        }
+        let (pos, width, _) = toolbar_items(&font)[0];
+        assert_eq!(pos, 118.0);
+        assert_eq!(width, 28.0 + text_width(&font, 12.0, "Crop"));
+    }
+
+    #[test]
+    fn nirufont_gives_every_button_an_icon() {
+        let Some(font) = load_font().filter(|f| f.glyph_id('\u{100000}').0 != 0) else {
+            eprintln!("Nirufont is not installed: skipped");
+            return;
+        };
+        for item in TOOLS
+            .iter()
+            .map(|(k, _)| Item::Tool(*k))
+            .chain([Item::Undo, Item::Ocr])
+        {
+            let icon = item_icon(&font, item, false).expect("an icon");
+            assert_eq!(nirufont_icons::cells(icon), Some(2));
+            assert_eq!(
+                item_icon(&font, item, true),
+                Some(nirufont_icons::solid(icon))
+            );
+            assert!(icon_width(&font, item) > ICON_GAP);
+        }
+        // Buttons never overlap: each starts after the one before ends.
+        let items = toolbar_items(&font);
+        for w in items.windows(2) {
+            assert!(w[1].0 >= w[0].0 + w[0].1, "{:?} overlaps {:?}", w[1], w[0]);
+        }
     }
 }

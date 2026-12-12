@@ -3,6 +3,20 @@
 All notable changes to NIRUSHOT. Releases before 0.6.0 are described in
 their GitHub release notes.
 
+## 0.8.0 (2026-12-12)
+
+### Changed
+
+- Nirufont is the default font. The text font (review toolbar, hints, text
+  annotations, the colour picker's label) is matched as `Nirufont Mono,monospace`,
+  so a computer without Nirufont draws in its monospace and DejaVu Sans Mono
+  as before. NIRUWM's `font_path` still wins.
+- With Nirufont the review toolbar shows the Nirufont icons `crop`, `draw-rect`,
+  `draw-arrow`, `mask`, `draw-text`, `highlighter`, `undo` and `ocr` before the
+  labels, Solid for the active tool. The icons come from the font in use and
+  are checked per glyph: another font shows the labels alone, as before.
+- New dependency: `nirufont-icons` (the Nirufont 0.1.0 icon map).
+
 ## 0.7.0 (2026-11-09)
 
 ### Added

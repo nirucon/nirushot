@@ -1,6 +1,6 @@
 [package]
 name = "nirushot"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2021"
 rust-version = "1.85"
 license = "MIT"
@@ -14,6 +14,7 @@ tempfile = "3"
 # Rust 1.85; later 0.25 releases require 1.88.
 image = { version = "0.25.8", default-features = false, features = ["png"] }
 x11rb = { version = "0.13", features = ["randr"] }
+nirufont-icons = { git = "https://github.com/nirucon/nirufont", tag = "v0.1.0" }
 
 [profile.release]
 lto = true

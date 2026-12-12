@@ -242,11 +242,19 @@ fn rgb(value: u32) -> Rgba<u8> {
     ])
 }
 
+/// The fontconfig pattern of the text font: Nirufont Mono, the suite's
+/// monospace, then the system's monospace as before (fontconfig takes the
+/// next family when Nirufont is not installed).
+const FONT_PATTERN: &str = "Nirufont Mono,monospace";
+
+/// The text font: NIRUWM's `font_path` when set (an explicit choice wins),
+/// else Nirufont Mono, else the system monospace, else DejaVu Sans Mono or
+/// Liberation Mono.
 fn load_font() -> Option<FontArc> {
     let candidates = [
         config_value("font_path"),
         Command::new("fc-match")
-            .args(["-f", "%{file}", "monospace"])
+            .args(["-f", "%{file}", FONT_PATTERN])
             .output()
             .ok()
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
